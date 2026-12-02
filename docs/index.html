@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parola Veloce</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%94%A4%3C/text%3E%3C/svg%3E">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#101418; --card:#1a2128; --line:#2c3640; --text:#eef3f6; --muted:#9aa8b4;
+    --accent:#22c55e; --accent2:#facc15; --bad:#f87171; --red:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{display:flex;justify-content:center;padding:20px 14px calc(20px + env(safe-area-inset-bottom))}
+  main{width:100%;max-width:440px}
+  h1{font-size:28px;margin:6px 0 4px;text-align:center}
+  h1 span{color:var(--accent2)}
+  .sub{color:var(--muted);text-align:center;margin:0 0 18px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.8px}
+  input{width:100%;font-size:20px;padding:14px;border-radius:12px;border:1px solid var(--line);
+    background:#0f1419;color:var(--text);outline:none}
+  input:focus{border-color:var(--accent)}
+  button{width:100%;font-size:18px;font-weight:700;padding:14px;border:0;border-radius:12px;
+    background:var(--accent);color:#06210f;cursor:pointer;margin-top:10px}
+  button.sec{background:#2c3640;color:var(--text)}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;gap:8px}.row input{flex:1;font-size:15px}
+  .row button{width:auto;margin-top:0;padding:0 16px;font-size:15px}
+  ul.players{list-style:none;margin:0;padding:0}
+  ul.players li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:17px}
+  ul.players li:last-child{border-bottom:0}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .tag{margin-left:auto;font-size:13px;color:var(--muted)}
+  .hint{color:var(--muted);font-size:14px;margin:10px 0 0;text-align:center}
+  .error{color:var(--bad);text-align:center;margin:8px 0 0;font-size:15px;min-height:1em}
+  .big{font-size:22px;text-align:center;margin:4px 0 0;font-weight:700}
+  .hidden{display:none!important}
+
+  /* placar com corações */
+  .score{display:flex;justify-content:space-between;gap:10px}
+  .score .p{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;text-align:center}
+  .score .p.me{border-color:var(--accent)}
+  .score .n{font-weight:700;font-size:16px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hearts{font-size:20px;letter-spacing:2px}
+  .score{margin-bottom:14px}
+
+  /* letras */
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .grid button{margin:0;padding:12px 0;font-size:20px;background:#2c3640;color:var(--text)}
+  .grid button.on{background:var(--accent2);color:#1a1400}
+  .role{font-size:17px;text-align:center;margin:0 0 12px}
+  .role b{color:var(--accent2)}
+
+  /* farol */
+  .light{display:flex;justify-content:center;gap:16px;padding:22px 0 10px}
+  .lamp{width:64px;height:64px;border-radius:50%;background:#2a2f35;border:3px solid #3a4148;transition:background .1s,box-shadow .1s}
+  .lamp.r{background:var(--red);box-shadow:0 0 24px var(--red)}
+  .lamp.y{background:var(--accent2);box-shadow:0 0 24px var(--accent2)}
+  .lamp.g{background:var(--accent);box-shadow:0 0 24px var(--accent)}
+
+  /* par de letras */
+  .pair{display:flex;justify-content:center;align-items:center;gap:14px;font-size:64px;font-weight:900;margin:4px 0 14px}
+  .pair .l{background:var(--accent2);color:#1a1400;border-radius:14px;width:84px;height:92px;display:flex;align-items:center;justify-content:center}
+  .pair .dots{color:var(--muted);font-size:40px}
+  .won{font-size:30px;font-weight:900;text-align:center;letter-spacing:2px;margin:6px 0}
+  .won .hl{color:var(--accent2)}
+
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(7px)}}
+  .shake{animation:shake .4s}
+
+  /* vitória do duelo: faixa de 1º lugar, bandeiras quadriculadas e troféu */
+  .champ{text-align:center;margin:-16px -16px 6px;border-radius:18px 18px 0 0;overflow:hidden}
+  .checker{height:22px;background:repeating-conic-gradient(#111 0 25%,#f5f5f5 0 50%) 0 0/22px 22px}
+  .podium{padding:14px 10px 6px;background:radial-gradient(circle at 50% 40%,rgba(250,204,21,.25),transparent 65%)}
+  .podium svg{width:220px;height:auto;display:block;margin:0 auto}
+  .sash{display:inline-block;margin:8px 0 2px;padding:8px 28px;background:linear-gradient(180deg,#facc15,#eab308);color:#1a1400;
+    font-weight:900;font-size:24px;letter-spacing:3px;border-radius:6px;box-shadow:0 4px 0 #a16207;transform:rotate(-2deg)}
+  .champName{font-size:26px;font-weight:900;margin:10px 0 0}
+  @keyframes rise{0%{transform:translateY(20px) scale(.8);opacity:0}100%{transform:none;opacity:1}}
+  .rise{animation:rise .6s ease-out both}
+
+  /* derrota do duelo: pódio de quem ganhou ao fundo e medalha de consolo na frente */
+  .lose{margin:-16px -16px 6px;text-align:center}
+  .lose svg{width:100%;height:auto;display:block}
+  .lose h3{margin:0;font-size:32px;font-weight:900;color:var(--bad)}
+  .lose p{margin:6px 10px 4px;font-size:17px;color:#c7d0d8}
+  @keyframes glow{0%,100%{opacity:.55}50%{opacity:.9}}
+  .glow{animation:glow 2.4s ease-in-out infinite}
+  @keyframes swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+  .medal{transform-origin:200px 150px;animation:swing 3s ease-in-out infinite}
+  .used{font-size:14px;color:var(--muted)}.used b{color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Parola <span>Veloce</span></h1>
+  <p class="sub">Cada um escolhe uma letra. Ganha quem achar primeiro a palavra que começa com uma e termina com a outra.</p>
+
+  <!-- Entrar -->
+  <section id="scrJoin" class="card hidden">
+    <h2 id="joinTitle"></h2>
+    <input id="nameInput" maxlength="16" placeholder="Como quer ser chamado?" autocomplete="off">
+    <button id="joinBtn"></button>
+    <p id="joinError" class="error"></p>
+  </section>
+
+  <!-- Mensagens -->
+  <section id="scrMsg" class="card hidden">
+    <p id="msgText" class="big"></p>
+    <button id="msgBtn" class="sec hidden">Criar nova sala</button>
+  </section>
+
+  <!-- Sala de espera -->
+  <section id="scrLobby" class="hidden">
+    <div class="card" id="inviteCard">
+      <h2>Convide quem vai duelar com você</h2>
+      <div class="row"><input id="linkInput" readonly><button id="copyBtn">Copiar</button></div>
+      <button id="shareBtn" class="sec hidden">Compartilhar link</button>
+    </div>
+    <div class="card">
+      <h2>Jogadores (<span id="lobbyCount">0</span>/2)</h2>
+      <ul class="players" id="lobbyList"></ul>
+      <button id="startBtn" class="hidden">Jogar</button>
+      <p id="lobbyHint" class="hint"></p>
+    </div>
+  </section>
+
+  <!-- Jogo -->
+  <section id="scrGame" class="hidden">
+    <div class="score" id="score"></div>
+
+    <!-- escolher a letra -->
+    <div class="card" id="cardLetter">
+      <h2 id="roundTitle"></h2>
+      <p class="role" id="roleText"></p>
+      <div class="grid" id="grid"></div>
+      <button id="letterBtn" disabled>Enviar letra</button>
+      <p class="hint" id="letterHint"></p>
+    </div>
+
+    <!-- farol -->
+    <div class="card hidden" id="cardLight">
+      <div class="light"><div class="lamp" id="l1"></div><div class="lamp" id="l2"></div><div class="lamp" id="l3"></div></div>
+      <p class="big" id="lightText">Preparar…</p>
+    </div>
+
+    <!-- corrida -->
+    <div class="card hidden" id="cardRace">
+      <div class="pair"><div class="l" id="pa"></div><div class="dots">…</div><div class="l" id="pb"></div></div>
+      <input id="wordInput" maxlength="30" placeholder="Sua palavra" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+      <button id="sendBtn">Enviar</button>
+      <p class="error" id="wordError"></p>
+      <button id="skipBtn" class="sec">Não sei</button>
+      <p class="hint" id="skipHint"></p>
+    </div>
+
+    <!-- resultado da rodada / fim -->
+    <div class="card hidden" id="cardResult">
+      <div class="champ hidden" id="champ">
+        <div class="checker"></div>
+        <div class="podium rise">
+          <svg viewBox="0 0 240 170" aria-hidden="true">
+            <defs>
+              <pattern id="chk" width="12" height="12" patternUnits="userSpaceOnUse">
+                <rect width="12" height="12" fill="#f5f5f5"/><rect width="6" height="6" fill="#111"/><rect x="6" y="6" width="6" height="6" fill="#111"/>
+              </pattern>
+              <linearGradient id="gold" x1="0" x2="1"><stop offset="0" stop-color="#b45309"/><stop offset=".35" stop-color="#fde047"/><stop offset=".65" stop-color="#facc15"/><stop offset="1" stop-color="#a16207"/></linearGradient>
+            </defs>
+            <!-- bandeiras quadriculadas cruzadas -->
+            <g transform="rotate(-24 70 150)">
+              <line x1="70" y1="150" x2="70" y2="18" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+              <path d="M70 20 C88 12 104 30 122 22 C140 14 150 22 156 20 L156 78 C150 80 140 72 122 80 C104 88 88 70 70 78 Z" fill="url(#chk)" stroke="#111" stroke-width="1.5"/>
+            </g>
+            <g transform="rotate(24 170 150)">
+              <line x1="170" y1="150" x2="170" y2="18" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+              <path d="M170 20 C152 12 136 30 118 22 C100 14 90 22 84 20 L84 78 C90 80 100 72 118 80 C136 88 152 70 170 78 Z" fill="url(#chk)" stroke="#111" stroke-width="1.5"/>
+            </g>
+            <!-- troféu -->
+            <path d="M88 50 C62 50 62 92 96 96" fill="none" stroke="url(#gold)" stroke-width="7"/>
+            <path d="M152 50 C178 50 178 92 144 96" fill="none" stroke="url(#gold)" stroke-width="7"/>
+            <path d="M86 42 H154 C154 88 140 108 120 112 C100 108 86 88 86 42 Z" fill="url(#gold)" stroke="#a16207" stroke-width="2"/>
+            <text x="120" y="82" text-anchor="middle" font-size="26" font-weight="900" fill="#7c2d12" font-family="system-ui,sans-serif">1</text>
+            <rect x="112" y="112" width="16" height="16" fill="url(#gold)"/>
+            <rect x="96" y="128" width="48" height="10" rx="2" fill="url(#gold)" stroke="#a16207" stroke-width="1.5"/>
+            <rect x="88" y="138" width="64" height="20" rx="3" fill="#1f2937" stroke="#facc15" stroke-width="2"/>
+            <rect x="96" y="144" width="48" height="8" fill="url(#chk)"/>
+          </svg>
+          <div class="sash">1º LUGAR</div>
+          <div class="champName" id="champName"></div>
+        </div>
+        <div class="checker"></div>
+      </div>
+      <div class="lose hidden" id="lose">
+        <svg viewBox="0 0 400 340" aria-hidden="true">
+        <defs>
+        <radialGradient id="d-halo" cx="50%" cy="38%" r="55%">
+        <stop offset="0" stop-color="#facc15" stop-opacity=".55"/><stop offset=".5" stop-color="#facc15" stop-opacity=".12"/><stop offset="1" stop-color="#facc15" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="d-gold" x1="0" x2="1"><stop offset="0" stop-color="#b45309"/><stop offset=".35" stop-color="#fde047"/><stop offset=".65" stop-color="#facc15"/><stop offset="1" stop-color="#a16207"/></linearGradient>
+        <radialGradient id="d-bronze" cx="38%" cy="32%" r="75%">
+        <stop offset="0" stop-color="#f3c39b"/><stop offset=".35" stop-color="#cd7f32"/><stop offset=".8" stop-color="#8a4b1c"/><stop offset="1" stop-color="#5c3010"/>
+        </radialGradient>
+        <linearGradient id="d-bronzeRing" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#e0a070"/><stop offset="1" stop-color="#6b3812"/></linearGradient>
+        <pattern id="d-chk" width="10" height="10" patternUnits="userSpaceOnUse">
+        <rect width="10" height="10" fill="#f5f5f5"/><rect width="5" height="5" fill="#111"/><rect x="5" y="5" width="5" height="5" fill="#111"/>
+        </pattern>
+        <filter id="d-blur"><feGaussianBlur stdDeviation="1"/></filter>
+        </defs>
+
+        <!-- FUNDO: pódio brilhando, com o troféu e a faixa (longe e desfocado: é de quem ganhou) -->
+        <ellipse class="glow" cx="200" cy="120" rx="190" ry="140" fill="url(#d-halo)"/>
+        <g filter="url(#d-blur)" opacity=".75">
+        <!-- troféu no alto do pódio -->
+        <path d="M178 62 C160 62 160 90 182 92" fill="none" stroke="url(#d-gold)" stroke-width="5"/>
+        <path d="M222 62 C240 62 240 90 218 92" fill="none" stroke="url(#d-gold)" stroke-width="5"/>
+        <path d="M176 56 H224 C224 88 214 102 200 105 C186 102 176 88 176 56 Z" fill="url(#d-gold)"/>
+        <rect x="194" y="105" width="12" height="10" fill="url(#d-gold)"/>
+        <rect x="184" y="115" width="32" height="8" rx="2" fill="url(#d-gold)"/>
+        <!-- faixa 1º lugar -->
+        <rect x="160" y="126" width="80" height="18" rx="3" fill="#facc15" transform="rotate(-3 200 135)"/>
+        <text x="200" y="140" text-anchor="middle" font-size="12" font-weight="900" fill="#1a1400" font-family="system-ui,sans-serif" transform="rotate(-3 200 135)">1º LUGAR</text>
+        <!-- pódio: 2º, 1º, 3º -->
+        <rect x="70" y="190" width="90" height="70" fill="#3b4652"/>
+        <rect x="155" y="150" width="90" height="110" fill="#4b5866"/>
+        <rect x="240" y="210" width="90" height="50" fill="#36404b"/>
+        <rect x="155" y="150" width="90" height="10" fill="url(#d-chk)"/>
+        <text x="115" y="235" text-anchor="middle" font-size="30" font-weight="900" fill="#8a97a3" font-family="system-ui,sans-serif">2</text>
+        <text x="200" y="210" text-anchor="middle" font-size="40" font-weight="900" fill="#facc15" font-family="system-ui,sans-serif">1</text>
+        <text x="285" y="245" text-anchor="middle" font-size="26" font-weight="900" fill="#8a97a3" font-family="system-ui,sans-serif">3</text>
+        <rect x="40" y="260" width="320" height="8" fill="url(#d-chk)"/>
+        </g>
+        <!-- escurece o fundo para a medalha aparecer na frente -->
+        <rect x="0" y="0" width="400" height="330" fill="#1a2128" opacity=".2"/>
+
+        <!-- FRENTE: medalha de participação de bronze -->
+        <g class="medal">
+        <!-- fita -->
+        <path d="M172 150 L194 150 L208 186 L192 192 Z" fill="#334155"/>
+        <path d="M228 150 L206 150 L192 186 L208 192 Z" fill="#64748b"/>
+        <!-- argola -->
+        <rect x="188" y="184" width="24" height="14" rx="5" fill="none" stroke="url(#d-bronzeRing)" stroke-width="5"/>
+        <!-- medalha -->
+        <circle cx="200" cy="252" r="66" fill="url(#d-bronzeRing)"/>
+        <circle cx="200" cy="252" r="58" fill="url(#d-bronze)"/>
+        <circle cx="200" cy="252" r="48" fill="none" stroke="#f3c39b" stroke-opacity=".45" stroke-width="2" stroke-dasharray="3 4"/>
+        <!-- estrela -->
+        <path d="M200 216 L209 237 L232 238 L214 252 L220 274 L200 261 L180 274 L186 252 L168 238 L191 237 Z" fill="#a8622a" stroke="#f3c39b" stroke-opacity=".5" stroke-width="1.5"/>
+        <!-- texto -->
+        <path id="d-arc" d="M147 248 A53 53 0 0 0 253 248" fill="none"/>
+        <text font-size="10.5" font-weight="800" letter-spacing="1.1" fill="#3b1d08" font-family="system-ui,sans-serif">
+        <textPath href="#d-arc" startOffset="50%" text-anchor="middle">MEDALHA DE CONSOLO</textPath>
+        </text>
+        <!-- brilho -->
+        <ellipse cx="178" cy="224" rx="16" ry="9" fill="#fff" opacity=".22" transform="rotate(-30 178 224)"/>
+        </g>
+        </svg>
+        <h3>Você perdeu!!</h3>
+        <p>Treine, seja mais rápido e jogue novamente.</p>
+      </div>
+      <p class="big" id="resultText"></p>
+      <p class="won" id="wonWord"></p>
+      <p class="hint" id="resultHint"></p>
+      <div id="overBtns" class="hidden">
+        <button id="againBtn">Revanche</button>
+        <button id="newRoomBtn" class="sec">Criar nova sala</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="cardUsed">
+      <h2>Palavras já usadas</h2>
+      <div class="used" id="usedList"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Configuração ----------
+  const PLAYERS = 2;
+  const HEARTS = 5;
+  const LIGHT_MS = 3000;          // farol: vermelho, amarelo, verde (1 s cada)
+  const RESULT_MS = 3500;         // tempo mostrando quem ganhou a rodada
+  const IMPOSSIBLE_MS = 2500;     // tempo mostrando "não existe palavra"
+  const ID_PREFIX = "parola-veloce-v1-";
+  const COLORS = ["#22c55e", "#38bdf8"];
+  const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+  // ---------- Utilidades ----------
+  const $ = (id) => document.getElementById(id);
+  const screens = ["scrJoin", "scrMsg", "scrLobby", "scrGame"];
+  function show(id) { screens.forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+  function msg(text, offerNewRoom) {
+    $("msgText").textContent = text;
+    $("msgBtn").classList.toggle("hidden", !offerNewRoom);
+    show("scrMsg");
+  }
+  function randomCode(n) {
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "";
+    for (let i = 0; i < n; i++) s += abc[Math.floor(Math.random() * abc.length)];
+    return s;
+  }
+  // Compara ignorando maiúsculas, acentos e espaços: "Ônibus " == "onibus".
+  function normalize(w) {
+    return String(w).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "");
+  }
+  function clean(text, max) { return String(text || "").replace(/\s+/g, " ").trim().slice(0, max); }
+  function shake(el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+
+  // ---------- Biblioteca de palavras (docs/palavras/) ----------
+  // pares.json lista os pares de letras que têm palavra. Cada par fica em <inicial>-<final>.json.
+  let pairsAvailable = null;        // Set("v-l", ...)
+  const pairCache = new Map();      // "v-l" -> Promise<Set(palavras sem acento)>
+  async function loadPairs() {
+    if (pairsAvailable) return;
+    const r = await fetch("palavras/pares.json");
+    pairsAvailable = new Set(await r.json());
+  }
+  function loadPair(key) {
+    if (!pairCache.has(key)) {
+      const p = (pairsAvailable && !pairsAvailable.has(key))
+        ? Promise.resolve(new Set())
+        : fetch("palavras/" + key + ".json").then(r => r.json())
+            .then(list => new Set(list.map(normalize)));   // só valida se existe; não corrige
+      p.catch(() => pairCache.delete(key));
+      pairCache.set(key, p);
+    }
+    return pairCache.get(key);
+  }
+  let words = null;                 // Map do par da rodada atual (quando já carregou)
+  let wordsKey = "";
+
+  const params = new URLSearchParams(location.search);
+  const roomCode = (params.get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const isHost = !roomCode;
+
+  let myId = null;
+  let myName = localStorage.getItem("pv_name") || "";
+  let state = null;
+  let send = () => {};
+  let myLetter = "";        // letra escolhida nesta rodada
+  let lightTimers = [];
+  let lastLightKey = "";
+
+  $("nameInput").value = myName;
+
+  // =====================================================================
+  // ANFITRIÃO: guarda o estado verdadeiro do jogo e decide tudo.
+  // =====================================================================
+  function createHost(onReady) {
+    const code = randomCode(5);
+    const peer = new Peer(ID_PREFIX + code);
+    const conns = new Map();
+    const H = {
+      phase: "lobby",       // lobby | letters | light | race | result | over
+      round: 0, attempt: 0,
+      players: [],          // {id, name, color, host, hearts}
+      letters: {},          // id -> letra
+      order: [],            // ordem em que as letras chegaram
+      pair: null,           // {a, b}
+      possible: true,
+      used: [],             // palavras já usadas (com acento), na ordem
+      winner: null,         // {id, word}
+      skip: {},             // id -> true quando clicou em "Não sei"
+      timer: null,
+    };
+
+    peer.on("open", (id) => onReady(code, id, hostAction));
+    peer.on("error", (e) => {
+      if (e.type === "unavailable-id") { peer.destroy(); createHost(onReady); return; }
+      if (e.type === "peer-unavailable") return;
+      msg("Erro de conexão (" + e.type + "). Recarregue a página.", true);
+    });
+    peer.on("disconnected", () => { try { peer.reconnect(); } catch (_) {} });
+
+    peer.on("connection", (conn) => {
+      conn.on("open", () => conns.set(conn.peer, conn));
+      conn.on("data", (data) => hostAction(conn.peer, data));
+      conn.on("close", () => { conns.delete(conn.peer); removePlayer(conn.peer); });
+      conn.on("error", () => { conns.delete(conn.peer); removePlayer(conn.peer); });
+    });
+
+    const player = (id) => H.players.find(p => p.id === id);
+    // A primeira letra que chega é a INICIAL; a segunda, a FINAL.
+    const initialId = () => H.order[0] || null;
+
+    async function hostAction(from, data) {
+      if (!data || typeof data !== "object") return;
+
+      if (data.t === "join") {
+        const name = clean(data.name, 16) || "Jogador";
+        const existing = player(from);
+        if (existing) { existing.name = name; return broadcast(); }
+        if (H.players.length >= PLAYERS) return sendTo(from, { t: "error", text: "A sala está cheia (é um duelo de 2)." });
+        H.players.push({ id: from, name, color: COLORS[H.players.length], host: from === peer.id, hearts: HEARTS });
+        return broadcast();
+      }
+
+      if (data.t === "start") {
+        // Começar: só quem criou a sala. Revanche (fim de jogo): qualquer um dos dois.
+        if (H.players.length < PLAYERS || !player(from)) return;
+        if (H.phase === "lobby" && from !== peer.id) return;
+        if (H.phase !== "lobby" && H.phase !== "over") return;
+        H.players.forEach(p => (p.hearts = HEARTS));
+        H.used = [];
+        H.round = 0;
+        return nextRound();
+      }
+
+      if (data.t === "letter") {
+        if (H.phase !== "letters" || !player(from) || H.letters[from]) return;
+        const l = normalize(data.letter).slice(0, 1);
+        if (!/^[a-z]$/.test(l)) return;
+        H.letters[from] = l;
+        H.order.push(from);
+        if (H.players.every(p => H.letters[p.id])) return revealLetters();
+        return broadcast();
+      }
+
+      // "Não sei": se os dois clicarem, ninguém perde coração e as letras são escolhidas de novo.
+      if (data.t === "skip") {
+        if (H.phase !== "race" || !player(from)) return;
+        H.skip[from] = true;
+        if (H.players.every(p => H.skip[p.id])) return newAttempt();
+        return broadcast();
+      }
+
+      if (data.t === "word") {
+        if (H.phase !== "race" || !player(from)) return;
+        const key = H.pair.a + "-" + H.pair.b;
+        const n = normalize(data.word);
+        const map = await loadPair(key).catch(() => null);
+        if (H.phase !== "race") return;               // o outro chegou antes enquanto carregava
+        if (!n.startsWith(H.pair.a) || !n.endsWith(H.pair.b)) return;
+        if (map && !map.has(n)) return;
+        if (H.used.some(u => normalize(u) === n)) return;
+        const word = clean(data.word, 30);   // mostra exatamente o que a pessoa enviou
+        H.used.push(word);
+        H.winner = { id: from, word };
+        H.players.forEach(p => { if (p.id !== from) p.hearts -= 1; });
+        H.phase = H.players.some(p => p.hearts <= 0) ? "over" : "result";
+        if (H.phase === "result") H.timer = setTimeout(nextRound, RESULT_MS);
+        return broadcast();
+      }
+    }
+
+    function nextRound() {
+      clearTimeout(H.timer);
+      H.round += 1;
+      newAttempt();
+    }
+    function newAttempt() {
+      clearTimeout(H.timer);
+      H.phase = "letters";
+      H.letters = {};
+      H.order = [];
+      H.pair = null;
+      H.winner = null;
+      H.skip = {};
+      H.possible = true;
+      broadcast();
+    }
+
+    // As duas letras chegaram: o farol começa. Enquanto ele conta, todos baixam o par.
+    function revealLetters() {
+      const a = H.letters[initialId()];
+      const b = H.letters[H.order[1]];
+      H.pair = { a, b };
+      H.attempt += 1;
+      H.possible = pairsAvailable.has(a + "-" + b);
+      H.phase = "light";
+      broadcast();
+      H.timer = setTimeout(() => {
+        if (H.possible) { H.phase = "race"; broadcast(); }
+        else H.timer = setTimeout(newAttempt, IMPOSSIBLE_MS);
+      }, LIGHT_MS);
+    }
+
+    function removePlayer(id) {
+      const i = H.players.findIndex(p => p.id === id);
+      if (i < 0) return;
+      H.players.splice(i, 1);
+      clearTimeout(H.timer);
+      H.phase = "lobby";
+      H.players.forEach((p, k) => { p.hearts = HEARTS; p.color = COLORS[k]; });
+      H.used = [];
+      broadcast();
+    }
+
+    // Ninguém recebe a letra do outro antes do farol.
+    function publicState() {
+      return {
+        phase: H.phase, round: H.round, attempt: H.attempt,
+        players: H.players.map(p => ({ id: p.id, name: p.name, color: p.color, host: p.host, hearts: p.hearts, chose: !!H.letters[p.id], skip: !!H.skip[p.id] })),
+        initialId: initialId(),
+        pair: H.phase === "letters" ? null : H.pair,
+        possible: H.possible,
+        used: H.used,
+        winner: H.winner,
+      };
+    }
+    function sendTo(id, data) {
+      if (id === peer.id) { onMessage(data); return; }
+      const c = conns.get(id);
+      if (c && c.open) c.send(data);
+    }
+    function broadcast() {
+      const s = { t: "state", state: publicState() };
+      onMessage(s);
+      conns.forEach(c => { if (c.open) c.send(s); });
+    }
+  }
+
+  // =====================================================================
+  // CONVIDADO
+  // =====================================================================
+  function createGuest(onReady) {
+    const peer = new Peer();
+    let opened = false;
+    peer.on("open", (id) => {
+      const conn = peer.connect(ID_PREFIX + roomCode, { reliable: true });
+      const timeout = setTimeout(() => { if (!opened) msg("Não foi possível entrar na sala. Confira o link ou peça um novo.", true); }, 12000);
+      conn.on("open", () => { opened = true; clearTimeout(timeout); onReady(id, (data) => conn.open && conn.send(data)); });
+      conn.on("data", onMessage);
+      conn.on("close", () => msg("A conexão com a sala caiu (quem criou a sala saiu?).", true));
+    });
+    peer.on("error", (e) => {
+      if (e.type === "peer-unavailable") msg("Sala não encontrada. Quem criou pode ter fechado a página.", true);
+      else if (!opened) msg("Erro de conexão (" + e.type + ").", true);
+    });
+    peer.on("disconnected", () => { try { peer.reconnect(); } catch (_) {} });
+  }
+
+  // =====================================================================
+  // Interface
+  // =====================================================================
+  function onMessage(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.t === "error") { msg(data.text, true); return; }
+    if (data.t !== "state") return;
+    const prev = state;
+    state = data.state;
+    if (state.phase === "letters" && (!prev || prev.phase !== "letters" || prev.round !== state.round || prev.attempt !== state.attempt)) {
+      myLetter = ""; pick = "";
+    }
+    if (state.phase === "race" && (!prev || prev.phase !== "race")) {
+      $("wordInput").value = "";
+      $("wordError").textContent = "";
+      setTimeout(() => $("wordInput").focus(), 50);
+    }
+    render();
+  }
+
+  function playerItem(p) {
+    const li = document.createElement("li");
+    const dot = document.createElement("span");
+    dot.className = "dot"; dot.style.background = p.color;
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = [p.host ? "criou a sala" : "", p.id === myId ? "você" : ""].filter(Boolean).join(" · ");
+    li.append(dot, p.name, tag);
+    return li;
+  }
+
+  function render() {
+    if (!state) return;
+    const me = state.players.find(p => p.id === myId);
+    if (!me) return;
+
+    if (state.phase === "lobby") {
+      show("scrLobby");
+      const n = state.players.length;
+      $("lobbyCount").textContent = n;
+      $("lobbyList").replaceChildren(...state.players.map(playerItem));
+      $("startBtn").classList.toggle("hidden", !(isHost && n === PLAYERS));
+      $("lobbyHint").textContent = n < PLAYERS ? "Esperando o outro jogador entrar pelo link…"
+        : (isHost ? "Todo mundo dentro? Toque em Jogar." : "Esperando quem criou a sala começar…");
+      return;
+    }
+
+    show("scrGame");
+    // placar
+    $("score").replaceChildren(...state.players.map(p => {
+      const d = document.createElement("div");
+      d.className = "p" + (p.id === myId ? " me" : "");
+      const n = document.createElement("div"); n.className = "n"; n.textContent = p.name; n.style.color = p.color;
+      const h = document.createElement("div"); h.className = "hearts";
+      h.textContent = "💚".repeat(Math.max(0, p.hearts)) + "🤍".repeat(HEARTS - Math.max(0, p.hearts));
+      d.append(n, h);
+      return d;
+    }));
+
+    const ph = state.phase;
+    $("cardLetter").classList.toggle("hidden", ph !== "letters");
+    $("cardLight").classList.toggle("hidden", ph !== "light");
+    $("cardRace").classList.toggle("hidden", ph !== "race");
+    $("cardResult").classList.toggle("hidden", ph !== "result" && ph !== "over");
+    $("cardUsed").classList.toggle("hidden", !state.used.length);
+    $("usedList").replaceChildren(...state.used.slice().reverse().flatMap((w, i) => {
+      const b = document.createElement("b"); b.textContent = w;
+      return i ? [" · ", b] : [b];
+    }));
+
+    if (ph === "letters") renderLetters(me);
+    if (ph === "light") startLight();
+    if (ph === "race") renderRace();
+    if (ph === "result" || ph === "over") renderResult();
+  }
+
+  // ----- escolher a letra -----
+  const grid = $("grid");
+  LETTERS.forEach(L => {
+    const b = document.createElement("button");
+    b.textContent = L;
+    b.onclick = () => { if (!myLetter) { pick = L; drawGrid(); } };
+    grid.append(b);
+  });
+  let pick = "";
+  function drawGrid() {
+    [...grid.children].forEach(b => b.classList.toggle("on", b.textContent === (myLetter || pick)));
+    $("letterBtn").disabled = !pick || !!myLetter;
+  }
+  function renderLetters(me) {
+    if (!myLetter && me.chose) myLetter = pick || "?";
+    $("roundTitle").textContent = "Rodada " + state.round;
+    $("roleText").textContent = "Escolha sua letra e se prepare para o desafio!";
+    const other = state.players.find(p => p.id !== myId);
+    $("letterHint").textContent = myLetter
+      ? (other && other.chose ? "" : "Você escolheu " + myLetter + ". Esperando " + (other ? other.name : "o outro") + "…")
+      : (other && other.chose ? other.name + " já escolheu. Sua vez!" : "A letra do outro fica escondida até o farol.");
+    drawGrid();
+  }
+  $("letterBtn").onclick = () => {
+    if (!pick || myLetter || !state || state.phase !== "letters") return;
+    myLetter = pick;
+    send({ t: "letter", letter: pick });
+    render();
+  };
+
+  // ----- farol: enquanto conta, baixa o par de letras da rodada -----
+  function startLight() {
+    const key = state.round + "/" + state.attempt;
+    if (key === lastLightKey) return;
+    lastLightKey = key;
+    lightTimers.forEach(clearTimeout);
+    const lamps = [$("l1"), $("l2"), $("l3")];
+    lamps.forEach(l => (l.className = "lamp"));
+    $("lightText").textContent = "Preparar…";
+    $("cardLight").classList.remove("shake");
+
+    const pairKey = state.pair.a + "-" + state.pair.b;
+    wordsKey = pairKey; words = null;
+    if (state.possible) loadPair(pairKey).then(m => { if (wordsKey === pairKey) words = m; }).catch(() => {});
+
+    const step = LIGHT_MS / 3;
+    lamps[0].className = "lamp r";
+    lightTimers.push(setTimeout(() => { lamps[1].className = "lamp y"; $("lightText").textContent = "Apontar…"; }, step));
+    lightTimers.push(setTimeout(() => {
+      if (state.possible) { lamps[2].className = "lamp g"; $("lightText").textContent = "Já!"; }
+      else {
+        lamps.forEach(l => (l.className = "lamp r"));
+        $("lightText").textContent = "Não existe palavra com " + state.pair.a.toUpperCase() + "…" + state.pair.b.toUpperCase() + ". Escolham outras letras.";
+        shake($("cardLight"));
+      }
+    }, step * 2));
+  }
+
+  // ----- corrida -----
+  function renderRace() {
+    $("pa").textContent = state.pair.a.toUpperCase();
+    $("pb").textContent = state.pair.b.toUpperCase();
+    const me = state.players.find(p => p.id === myId);
+    const other = state.players.find(p => p.id !== myId);
+    $("skipBtn").disabled = me.skip;
+    $("skipBtn").textContent = me.skip ? "Você clicou em Não sei" : "Não sei";
+    $("skipHint").textContent = me.skip
+      ? "Se " + other.name + " também não souber, vocês escolhem outras letras. Ainda dá para enviar uma palavra."
+      : (other.skip ? other.name + " não sabe. Se você também não souber, clique em Não sei." : "");
+  }
+  $("skipBtn").onclick = () => { if (state && state.phase === "race") send({ t: "skip" }); };
+  function sendWord() {
+    if (!state || state.phase !== "race") return;
+    const raw = $("wordInput").value;
+    const n = normalize(raw);
+    if (!n) return;
+    const { a, b } = state.pair;
+    let err = "";
+    if (!n.startsWith(a) || !n.endsWith(b)) err = "Tem que começar com " + a.toUpperCase() + " e terminar com " + b.toUpperCase() + ".";
+    else if (state.used.some(u => normalize(u) === n)) err = "Essa palavra já foi usada.";
+    else if (!words) err = "Carregando as palavras… tente de novo.";
+    else if (!words.has(n)) err = "Essa palavra não existe no nosso dicionário.";
+    if (err) {
+      $("wordError").textContent = err;
+      shake($("wordInput"));
+      return;
+    }
+    $("wordError").textContent = "";
+    send({ t: "word", word: raw });
+  }
+  $("sendBtn").onclick = sendWord;
+  $("wordInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendWord(); });
+  $("wordInput").addEventListener("input", () => { $("wordError").textContent = ""; });
+
+  // ----- resultado -----
+  function renderResult() {
+    const w = state.winner;
+    const winner = state.players.find(p => p.id === w.id);
+    const iWon = w.id === myId;
+    const word = w.word.toUpperCase();
+    $("wonWord").replaceChildren();
+    [...word].forEach((c, i) => {
+      const s = document.createElement("span");
+      if (i === 0 || i === word.length - 1) s.className = "hl";
+      s.textContent = c;
+      $("wonWord").append(s);
+    });
+    $("champ").classList.toggle("hidden", !(state.phase === "over" && iWon));
+    $("lose").classList.toggle("hidden", !(state.phase === "over" && !iWon));
+    $("resultText").classList.toggle("hidden", state.phase === "over" && !iWon);   // quem perde já vê "Você perdeu!!"
+    if (state.phase === "over") {
+      $("champName").textContent = winner.name;
+      $("champName").style.color = winner.color;
+      const left = winner.hearts;
+      $("resultText").textContent = (iWon ? "Você venceu o duelo" : winner.name + " venceu o duelo")
+        + " com " + left + (left === 1 ? " coração sobrando!" : " corações sobrando!");
+      $("resultHint").textContent = "Revanche: jogam de novo nesta sala. Nova sala: você cria a sua e manda o link para quem quiser.";
+      $("overBtns").classList.remove("hidden");
+    } else {
+      $("resultText").textContent = iWon ? "Você ganhou a rodada!" : winner.name + " ganhou a rodada";
+      $("resultHint").textContent = "Próxima rodada já vai começar…";
+      $("overBtns").classList.add("hidden");
+    }
+  }
+
+  // ---------- Botões ----------
+  $("startBtn").onclick = () => send({ t: "start" });
+  $("againBtn").onclick = () => send({ t: "start" });
+  $("newRoomBtn").onclick = () => { location.href = location.pathname; };
+  $("msgBtn").onclick = () => { location.href = location.pathname; };
+  $("copyBtn").onclick = async () => {
+    const inp = $("linkInput");
+    try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand("copy"); }
+    $("copyBtn").textContent = "Copiado!";
+    setTimeout(() => ($("copyBtn").textContent = "Copiar"), 1500);
+  };
+  if (navigator.share) {
+    $("shareBtn").classList.remove("hidden");
+    $("shareBtn").onclick = () => navigator.share({ title: "Parola Veloce", text: "Bora ver quem acha a palavra mais rápido?", url: $("linkInput").value }).catch(() => {});
+  }
+
+  // ---------- Início ----------
+  async function join() {
+    const name = clean($("nameInput").value, 16);
+    if (!name) { $("joinError").textContent = "Digite seu nome."; return; }
+    myName = name;
+    localStorage.setItem("pv_name", name);
+    $("joinError").textContent = "";
+    $("joinBtn").disabled = true;
+    msg(isHost ? "Criando a sala…" : "Entrando na sala…");
+    try { await loadPairs(); }
+    catch (_) { msg("Não foi possível carregar as palavras. Verifique a internet e recarregue.", false); return; }
+
+    if (isHost) {
+      createHost((code, id, action) => {
+        myId = id;
+        send = (data) => action(id, data);
+        $("linkInput").value = location.origin + location.pathname + "?sala=" + code;
+        send({ t: "join", name: myName });
+      });
+    } else {
+      $("inviteCard").classList.add("hidden");
+      createGuest((id, sender) => { myId = id; send = sender; send({ t: "join", name: myName }); });
+    }
+  }
+  $("joinBtn").onclick = join;
+  $("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+
+  $("joinTitle").textContent = isHost ? "Criar sala — seu nome" : "Entrar na sala " + roomCode + " — seu nome";
+  $("joinBtn").textContent = isHost ? "Criar sala" : "Entrar";
+  if (typeof Peer === "undefined") msg("Não foi possível carregar o jogo. Verifique a internet e recarregue.", false);
+  else show("scrJoin");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+# Palavras que faltam no dicionário e devem valer no jogo (uma por linha)

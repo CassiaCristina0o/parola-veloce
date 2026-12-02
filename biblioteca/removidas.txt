@@ -1,0 +1,1 @@
+# Palavras que o dicionário aceita mas o jogo não deve aceitar (uma por linha)
